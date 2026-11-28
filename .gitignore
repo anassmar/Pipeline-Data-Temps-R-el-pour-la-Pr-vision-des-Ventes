@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# Big raw data (GitHub rejects files over 100 MB)
+data/raw/archive/train.csv
+
+# Personal notebooks
+explore_favorita.ipynb
+test_sales_data.ipynb
+.ipynb_checkpoints/
