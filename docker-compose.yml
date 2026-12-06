@@ -1,4 +1,25 @@
+# ---------- Blocs réutilisables (méthode TP Lakehouse) ----------
+x-env: &env
+  AWS_ACCESS_KEY_ID: admin
+  AWS_SECRET_ACCESS_KEY: password123
+  AWS_REGION: us-east-1
+  MINIO_URL: http://minio:9000
+  KAFKA_BOOTSTRAP: kafka:29092
+
+x-spark: &spark
+  image: adia03-spark:3.5.1
+  pull_policy: never
+  environment: *env
+  volumes:
+    - ./data:/opt/spark-data
+    - ./services:/opt/services
+  networks:
+    - bigdata-net
+
 services:
+  # ==========================================
+  # 1. INGESTION — KAFKA (Membre 1 - inchangé)
+  # ==========================================
   kafka:
     image: apache/kafka:3.7.0
     container_name: kafka-broker
@@ -50,6 +71,74 @@ services:
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
     networks:
       - bigdata-net
+
+  # ==========================================
+  # 2. STOCKAGE — MINIO S3 (Membre 2)
+  # ==========================================
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: minio
+    hostname: minio
+    user: "0:0"
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: password123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - bigdata-net
+
+  # ==========================================
+  # 3. CALCUL & NOTEBOOKS — SPARK + JUPYTER (Membres 2 & 3)
+  # ==========================================
+  spark-master:
+    <<: *spark
+    build: .
+    container_name: spark-master
+    hostname: spark-master
+    command: spark-class org.apache.spark.deploy.master.Master --host spark-master --port 7077 --webui-port 8080
+    ports:
+      - "7077:7077"
+      - "8081:8080"   # Spark UI (8080 est déjà utilisé par kafka-ui)
+
+  spark-worker:
+    <<: *spark
+    container_name: spark-worker
+    hostname: spark-worker
+    command: spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
+    environment:
+      <<: *env
+      SPARK_WORKER_CORES: 2
+      SPARK_WORKER_MEMORY: 2g
+    depends_on:
+      - spark-master
+
+  jupyter:
+    <<: *spark
+    container_name: jupyter
+    hostname: jupyter
+    command: >
+      jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root
+      --ServerApp.token= --ServerApp.password=
+    working_dir: /opt/spark-notebooks
+    ports:
+      - "8888:8888"   # JupyterLab (sans token, accès direct comme en TP)
+      - "4040:4040"   # Spark Jobs UI
+    volumes:
+      - ./notebooks:/opt/spark-notebooks
+      - ./data:/opt/spark-data
+      - ./services:/opt/services
+    depends_on:
+      - spark-worker
+      - minio
+      - kafka
+
+volumes:
+  minio_data:
 
 networks:
   bigdata-net:

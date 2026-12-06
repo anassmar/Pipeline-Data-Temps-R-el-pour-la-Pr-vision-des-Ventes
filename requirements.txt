@@ -1,6 +1,2 @@
-confluent-kafka 
+confluent-kafka
 requests
-json
-csv
-time
-pathlib
