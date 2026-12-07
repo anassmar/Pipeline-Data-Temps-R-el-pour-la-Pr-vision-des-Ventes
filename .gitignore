@@ -11,3 +11,18 @@ data/raw/archive/train.csv
 explore_favorita.ipynb
 test_sales_data.ipynb
 .ipynb_checkpoints/
+# Environnement virtuel Python & caches
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Volumes de données locaux (MinIO, Kafka, Spark)
+minio_data/
+data/minio/
+spark-warehouse/
+derby.log
+metastore_db/
+
+# Fichiers de données bruts volumineux
+*.parquet
